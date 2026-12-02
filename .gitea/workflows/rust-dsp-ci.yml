@@ -1,0 +1,14 @@
+name: Gitea Rust DSP CI
+
+on:
+  push:
+    branches: [feat/rust-port, main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd etech-dsp-rs && cargo test && cargo build --release
+          cd .. && python3 tests/parity_check.py

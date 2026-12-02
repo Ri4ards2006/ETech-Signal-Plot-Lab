@@ -1,0 +1,16 @@
+name: Rust DSP Core & Python Parity CI
+
+on:
+  push:
+    branches: [feat/rust-port, main]
+  pull_request:
+
+jobs:
+  test-and-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          cd etech-dsp-rs && cargo test && cargo build --release
+          cd .. && python3 tests/parity_check.py
