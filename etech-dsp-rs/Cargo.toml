@@ -2,6 +2,7 @@
 name = "etech-dsp-rs"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.80"
 description = "High-precision Rust DSP transfer-function & Bode kernel for ETech-Signal-Plot-Lab (with PyO3/maturin feature)"
 license = "MIT"
 
@@ -14,7 +15,7 @@ default = []
 python = ["dep:pyo3"]
 
 [dependencies]
-pyo3 = { version = "0.23", features = ["extension-module"], optional = true }
+pyo3 = { version = "0.28", features = ["extension-module", "abi3-py310"], optional = true }
 
 [profile.release]
 opt-level = 3

@@ -67,7 +67,9 @@ pub fn logspace(start_exp: f64, stop_exp: f64, n: usize) -> Vec<f64> {
         return vec![10.0f64.powf(start_exp)];
     }
     let step = (stop_exp - start_exp) / ((n - 1) as f64);
-    (0..n).map(|i| 10.0f64.powf(start_exp + (i as f64) * step)).collect()
+    (0..n)
+        .map(|i| 10.0f64.powf(start_exp + (i as f64) * step))
+        .collect()
 }
 
 #[cfg(feature = "python")]
@@ -76,7 +78,11 @@ mod pybindings {
     use pyo3::prelude::*;
 
     #[pyfunction]
-    fn py_rc_lowpass_bode(r_ohm: f64, c_farad: f64, w_rad: Vec<f64>) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+    fn py_rc_lowpass_bode(
+        r_ohm: f64,
+        c_farad: f64,
+        w_rad: Vec<f64>,
+    ) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
         let pts = rc_lowpass_bode(r_ohm, c_farad, &w_rad);
         (
             pts.iter().map(|p| p.freq_hz).collect(),
@@ -86,7 +92,13 @@ mod pybindings {
     }
 
     #[pyfunction]
-    fn py_sallen_key_bode(r1: f64, r2: f64, c1: f64, c2: f64, w_rad: Vec<f64>) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+    fn py_sallen_key_bode(
+        r1: f64,
+        r2: f64,
+        c1: f64,
+        c2: f64,
+        w_rad: Vec<f64>,
+    ) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
         let pts = sallen_key_bode(r1, r2, c1, c2, &w_rad);
         (
             pts.iter().map(|p| p.freq_hz).collect(),

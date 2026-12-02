@@ -1,4 +1,4 @@
-name: Rust DSP Core & Python Parity CI
+name: Rust CI (Hardened)
 
 on:
   push:
@@ -6,11 +6,16 @@ on:
   pull_request:
 
 jobs:
-  test-and-parity:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
       - run: |
-          cd etech-dsp-rs && cargo test && cargo build --release
-          cd .. && python3 tests/parity_check.py
+          cd etech-dsp-rs && cargo fmt --check
+          cd etech-dsp-rs && cargo clippy --all-targets -- -D warnings
+          cd etech-dsp-rs && cargo test
+          cd etech-dsp-rs && cargo build --release
+      - run: python3 tests/parity_check.py

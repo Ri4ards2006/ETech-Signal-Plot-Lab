@@ -1,5 +1,5 @@
-use std::time::Instant;
 use etech_dsp_rs::{logspace, rc_lowpass_bode, sallen_key_bode};
+use std::time::Instant;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
