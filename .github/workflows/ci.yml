@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, feat/rust-port]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust DSP & Parity
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: etech-dsp-rs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: etech-dsp-rs
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Unit tests
+        run: cargo test
+      - name: Release build
+        run: cargo build --release
+      - name: Python parity & CLI smoke tests
+        working-directory: .
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          python3 tests/parity_check.py
+          python3 -m unittest discover -s tests -p "test_*.py" -v
+
+  python:
+    name: Python Syntax & Smoke Tests
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Python smoke & syntax tests
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+  docs:
+    name: Docs & Relative Links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify bilingual READMEs and relative links
+        run: |
+          python3 - <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          root = Path(".")
+          en = root / "README.md"
+          zh = root / "README.zh-CN.md"
+          assert en.is_file(), "Missing README.md"
+          assert zh.is_file(), "Missing README.zh-CN.md"
+
+          en_text = en.read_text(encoding="utf-8")
+          zh_text = zh.read_text(encoding="utf-8")
+          assert "English | [简体中文](README.zh-CN.md)" in en_text, "Missing zh-CN switcher in README.md"
+          assert "[English](README.md) | 简体中文" in zh_text, "Missing English switcher in README.zh-CN.md"
+
+          link_re = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+          errors = []
+          for doc in [en, zh, *sorted(root.glob("docs/zh-CN/*.md"))]:
+              text = doc.read_text(encoding="utf-8")
+              for m in link_re.finditer(text):
+                  target = m.group(1).strip()
+                  if target.startswith(("http://", "https://", "mailto:", "#")):
+                      continue
+                  target_path = target.split("#", 1)[0]
+                  if not target_path:
+                      continue
+                  resolved = (doc.parent / target_path).resolve()
+                  if not resolved.exists():
+                      errors.append(f"{doc}: broken link -> {target}")
+
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print("DOCS_CHECK_PASS")
+          PY
