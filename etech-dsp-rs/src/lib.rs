@@ -63,7 +63,10 @@ pub fn rc_step_response(r_ohm: f64, c_farad: f64, t_sec: &[f64]) -> Vec<f64> {
 }
 
 pub fn logspace(start_exp: f64, stop_exp: f64, n: usize) -> Vec<f64> {
-    if n <= 1 {
+    if n == 0 {
+        return Vec::new();
+    }
+    if n == 1 {
         return vec![10.0f64.powf(start_exp)];
     }
     let step = (stop_exp - start_exp) / ((n - 1) as f64);
@@ -137,5 +140,39 @@ mod tests {
         let pts = sallen_key_bode(r, r, c, c, &[wc]);
         assert!((pts[0].gain_db - (-6.020599913279624)).abs() < 1e-11);
         assert!((pts[0].phase_deg - (-90.0)).abs() < 1e-11);
+    }
+
+    #[test]
+    fn logspace_handles_zero_one_and_multi_points() {
+        assert!(logspace(0.0, 2.0, 0).is_empty());
+
+        let single = logspace(2.0, 4.0, 1);
+        assert_eq!(single.len(), 1);
+        assert!((single[0] - 100.0).abs() < 1e-12);
+
+        let multi = logspace(0.0, 2.0, 3);
+        assert_eq!(multi.len(), 3);
+        assert!((multi[0] - 1.0).abs() < 1e-12);
+        assert!((multi[1] - 10.0).abs() < 1e-12);
+        assert!((multi[2] - 100.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn rc_step_response_matches_analytical_values() {
+        let r = 1000.0;
+        let c = 1e-6;
+        let tau = r * c;
+        let resp = rc_step_response(r, c, &[0.0, tau, 5.0 * tau]);
+        assert!((resp[0] - 0.0).abs() < 1e-12);
+        assert!((resp[1] - (1.0 - (-1.0f64).exp())).abs() < 1e-12);
+        assert!((resp[2] - (1.0 - (-5.0f64).exp())).abs() < 1e-12);
+    }
+
+    #[test]
+    fn freqs_bode_dc_response_is_unity_gain_zero_phase() {
+        let pts = rc_lowpass_bode(1000.0, 1e-6, &[0.0]);
+        assert!((pts[0].freq_hz - 0.0).abs() < 1e-12);
+        assert!((pts[0].gain_db - 0.0).abs() < 1e-12);
+        assert!((pts[0].phase_deg - 0.0).abs() < 1e-12);
     }
 }

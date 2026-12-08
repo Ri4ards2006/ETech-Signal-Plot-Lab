@@ -24,6 +24,11 @@ def py_bode(num, den, w_list):
     return out
 
 def main():
+    if not RUST_BIN.is_file():
+        sys.exit(
+            f"Missing Rust release binary at {RUST_BIN}. "
+            "Build it first with: cd etech-dsp-rs && cargo build --release"
+        )
     raw = subprocess.check_output([str(RUST_BIN), "export"], text=True)
     rows = [list(map(float, line.split(","))) for line in raw.strip().splitlines()]
     w_list = [r[0] for r in rows]
@@ -49,7 +54,8 @@ def main():
                     max_rel = rel
 
     GOLDEN.parent.mkdir(parents=True, exist_ok=True)
-    GOLDEN.write_text(raw)
+    if not GOLDEN.is_file() or GOLDEN.read_text(encoding="utf-8") != raw:
+        GOLDEN.write_text(raw, encoding="utf-8")
     sha = hashlib.sha256(raw.encode()).hexdigest()[:16]
 
     # Python baseline benchmark (median of 5 runs, 1000x 500-pt RC + Sallen-Key)

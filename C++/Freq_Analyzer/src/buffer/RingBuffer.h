@@ -5,43 +5,69 @@
 #ifndef FREQ_ANALYZER_RINGBUFFER_H
 #define FREQ_ANALYZER_RINGBUFFER_H
 
-#include <cstdint> // Die lib definiert die genaue größe von Int Typen
-// Es ist wichtig damit die Fest geräteübergreifend sind..
-// uint16_t ist klar und deterministisch !!!
-template <typename T,  uint16_t SIZE> //Es ist ein KompilierZeit Konstant Wert
-// von dem typ uint16_t
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
 
+template <typename T, uint16_t SIZE>
 class RingBuffer {
+    static_assert(SIZE > 0, "RingBuffer SIZE must be greater than 0");
 
-    T Buffer[SIZE]; // An Real C Array
-    // Deklariert wird
-    volatile uint16_t head;// Die Schreibposition also der Kopf
-    volatile uint16_t tail; // Leseposition
+    // One sentinel slot distinguishes full from empty without a racy boolean flag,
+    // while preserving the full user-requested capacity of SIZE elements.
+    static constexpr std::size_t BUFFER_SIZE = static_cast<std::size_t>(SIZE) + 1;
 
-    volatile bool full; // Heißt das es außerhalb des codes Ändern kann
-    // Also darf der Compiler es nicht cachen und muss es jedes mall neu  Lesen
+    static constexpr std::size_t nextIndex(std::size_t idx) noexcept {
+        return (idx + 1 == BUFFER_SIZE) ? 0 : (idx + 1);
+    }
+
+    T buffer_[BUFFER_SIZE]{};
+    std::atomic<std::size_t> head_{0};
+    std::atomic<std::size_t> tail_{0};
+
 public:
-    RingBuffer() : head(0), tail(0), full(false) {}
-    // Also jz würde das Objekt halt mit einem Guten Heap management Erzeugt werden
+    RingBuffer() noexcept = default;
 
-
-    bool push(T& value) // effiziente benutzung von C++ Space
-    {
-        if (full) {
+    bool push(const T& value) {
+        const std::size_t h = head_.load(std::memory_order_relaxed);
+        const std::size_t next_h = nextIndex(h);
+        if (next_h == tail_.load(std::memory_order_acquire)) {
             return false;
         }
-
-        buffer[head] = value;
-        head = (head + 1) % SIZE;
-
-        if (head == tail) {
-            full = true;
-        }
+        buffer_[h] = value;
+        head_.store(next_h, std::memory_order_release);
         return true;
     }
-};  // Volatile ISR Schreibt
-// Main Loop Liest also wird nix vom compiler optimiert
 
-// Constructor :
+    bool pop(T& value) {
+        const std::size_t t = tail_.load(std::memory_order_relaxed);
+        if (t == head_.load(std::memory_order_acquire)) {
+            return false;
+        }
+        value = buffer_[t];
+        tail_.store(nextIndex(t), std::memory_order_release);
+        return true;
+    }
 
-#endif //FREQ_ANALYZER_RINGBUFFER_H
+    bool empty() const noexcept {
+        return head_.load(std::memory_order_acquire) ==
+               tail_.load(std::memory_order_acquire);
+    }
+
+    bool full() const noexcept {
+        return nextIndex(head_.load(std::memory_order_acquire)) ==
+               tail_.load(std::memory_order_acquire);
+    }
+
+    std::size_t size() const noexcept {
+        const std::size_t h = head_.load(std::memory_order_acquire);
+        const std::size_t t = tail_.load(std::memory_order_acquire);
+        return (h >= t) ? (h - t) : (BUFFER_SIZE - (t - h));
+    }
+
+    static constexpr std::size_t capacity() noexcept {
+        return SIZE;
+    }
+};
+
+#endif // FREQ_ANALYZER_RINGBUFFER_H
